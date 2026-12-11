@@ -16,7 +16,9 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 
+from . import glossary as gl
 from .detect import detect
+from .editor import Editor
 from .engine import Engine
 from .jobs import Jobs
 from .languages import LANGUAGES, name
@@ -26,12 +28,17 @@ Format = Literal["markdown", "text"]
 
 
 def _translator() -> Translator:
-    engine = Engine(
-        os.environ.get("GATEWAY_BASE", "http://127.0.0.1:4001/v1"),
-        os.environ.get("GATEWAY_KEY", ""),
-        os.environ.get("TRANSLATE_MODEL", "translate"),
-    )
-    return Translator(engine, int(os.environ.get("CONCURRENCY", "4")))
+    base, key = os.environ.get("GATEWAY_BASE", "http://127.0.0.1:4001/v1"), os.environ.get("GATEWAY_KEY", "")
+    engine = Engine(base, key, os.environ.get("TRANSLATE_MODEL", "translate"))
+    editor_model = os.environ.get("EDITOR_MODEL", "translate-editor")
+    editor = Editor(base, key, editor_model) if editor_model else None
+    return Translator(engine, int(os.environ.get("CONCURRENCY", "4")), editor)
+
+
+class GlossaryEntry(BaseModel):
+    term: str = Field(description="The term as the source text writes it")
+    translation: str = Field(description="Its one translation in the target language")
+    variants: list[str] = Field(default_factory=list, description="Other accepted target forms, e.g. inflections")
 
 
 translator = _translator()
@@ -47,22 +54,43 @@ mcp = MCPServer(
 )
 
 
-async def _start(text: str, target: str, source: str | None, fmt: str, wait: float) -> dict:
-    # Validate before starting, so a bad language code is an error now, not a failed job later.
+async def _start(
+    text: str,
+    target: str,
+    source: str | None,
+    fmt: str,
+    wait: float,
+    glossary: list[GlossaryEntry] | None = None,
+) -> dict:
+    # Validate before starting, so a bad language code or glossary is an error now, not a failed job later.
     name(target)
     if source:
         name(source)
-    job = jobs.start(text, target, source, fmt)
+    entries = gl.parse([g.model_dump() for g in glossary or []])
+    job = jobs.start(text, target, source, fmt, entries)
     return await jobs.wait(job.id, wait)
 
 
 @mcp.tool()
-async def translate(text: str, target: str, source: str | None = None, format: Format = "markdown") -> dict:
+async def translate(
+    text: str,
+    target: str,
+    source: str | None = None,
+    format: Format = "markdown",
+    glossary: list[GlossaryEntry] | None = None,
+) -> dict:
     """Translate a whole document. `target` and `source` are ISO 639-1 codes (`languages` lists them); leave `source`
-    out to have it detected. Returns status 'done' with the translation and a report (the source language and whether
-    it was detected, units, retries, sentences that failed a check, kept and never dropped, and which engine answered),
-    or, for a long document still in progress, status 'running' with a job_id for translation_result."""
-    return await _start(text, target, source, format, WAIT_SECONDS)
+    out to have it detected.
+
+    `glossary` (optional): terms with one fixed translation, for work on a site or a book, e.g.
+    [{"term": "launch window", "translation": "Startfenster", "variants": ["Startfensters"]}]. Each term goes to the
+    engine where the text uses it, and a sentence that still misses it is repaired by an editor model. Leave it out
+    for ad-hoc text.
+
+    Returns status 'done' with the translation and a report (source language, the glossary used, term misses,
+    editor repairs, sentences that failed a check, kept and never dropped, and which engine answered), or, for a long
+    document still in progress, status 'running' with a job_id for translation_result."""
+    return await _start(text, target, source, format, WAIT_SECONDS, glossary)
 
 
 @mcp.tool()
@@ -98,6 +126,8 @@ async def lifespan(_: FastAPI):
     async with mcp.session_manager.run():
         yield
     await translator.engine.aclose()
+    if translator.editor:
+        await translator.editor.aclose()
 
 
 app = FastAPI(
@@ -113,6 +143,7 @@ class TranslateRequest(BaseModel):
     target: str = Field(description="Target language, ISO 639-1")
     source: str | None = Field(None, description="Source language, ISO 639-1; detected when left out")
     format: Format = "markdown"
+    glossary: list[GlossaryEntry] | None = Field(None, description="Terms with one fixed translation (optional)")
 
 
 class DetectRequest(BaseModel):
@@ -137,7 +168,7 @@ class TranslateResponse(BaseModel):
 async def http_translate(req: TranslateRequest, wait: float = WAIT_SECONDS) -> dict:
     """Waits up to `wait` seconds; a long document answers 'running' with a job_id for GET /v1/jobs/{job_id}."""
     try:
-        return await _start(req.text, req.target, req.source, req.format, wait)
+        return await _start(req.text, req.target, req.source, req.format, wait, req.glossary)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
 

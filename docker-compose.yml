@@ -12,6 +12,7 @@ services:
       GATEWAY_BASE: http://litellm:4000/v1
       TRANSLATE_MODEL: translate
       CONCURRENCY: "4"
+      EDITOR_MODEL: translate-editor
       MCP_ALLOWED_HOSTS: translate.tail6d0ed4.ts.net,translate.tail6d0ed4.ts.net:*,localhost:*,127.0.0.1:*
     networks:
       - litellm_default

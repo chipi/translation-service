@@ -10,6 +10,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 
+from .glossary import Entry
 from .service import Report, Translator
 
 KEEP_SECONDS = 3600
@@ -29,10 +30,22 @@ class Jobs:
         self.translator = translator
         self.jobs: dict[str, Job] = {}
 
-    def start(self, text: str, target: str, source: str | None, fmt: str) -> Job:
+    def start(
+        self,
+        text: str,
+        target: str,
+        source: str | None,
+        fmt: str,
+        glossary: list[Entry] | None = None,
+        consistency: bool = False,
+    ) -> Job:
         self._expire()
         report = Report()
-        task = asyncio.create_task(self.translator.translate(text, target, source, fmt, report=report))
+        task = asyncio.create_task(
+            self.translator.translate(
+                text, target, source, fmt, report=report, glossary=glossary, consistency=consistency
+            )
+        )
         job = Job(uuid.uuid4().hex[:12], task, report, words=len(text.split()))
         self.jobs[job.id] = job
         return job

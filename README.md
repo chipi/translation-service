@@ -14,9 +14,9 @@ TranslateGemma 12B at FP8 on the DGX, behind the homelab's LiteLLM gateway (alia
 
 | Caller | Endpoint |
 |---|---|
-| Claude Code and other MCP harnesses | `https://translate.tail6d0ed4.ts.net/mcp` (streamable HTTP; tools `translate`, `translation_result`, `detect_language`, `languages`) |
+| Claude Code and other MCP harnesses | `https://translate.tail6d0ed4.ts.net/mcp` (streamable HTTP; tools `translate` (with an optional `glossary`), `translation_result`, `detect_language`, `languages`) |
 | Open WebUI (OpenAPI tool server) | `https://translate.tail6d0ed4.ts.net` (`/openapi.json`) |
-| HTTP | `POST /v1/translate?wait=240` `{"text", "target", "source"?, "format": "markdown" \| "text"}`; `GET /v1/jobs/{job_id}?wait=240` |
+| HTTP | `POST /v1/translate?wait=240` `{"text", "target", "source"?, "format"?, "glossary"?}`; `GET /v1/jobs/{job_id}?wait=240` |
 
 ```sh
 claude mcp add --transport http translation https://translate.tail6d0ed4.ts.net/mcp
@@ -48,8 +48,21 @@ done by then answers `status: running` with a `job_id` and its progress (units d
 (or `GET /v1/jobs/{job_id}`) waits again. Jobs are kept in memory for an hour; a restart of the service loses the
 running ones.
 
-Not yet (RFC-0018 order): the glossary and the editor model that repairs failed units, term consistency checks,
-transcripts, and the evaluation as the eval harness's goal 3.
+**Glossary** (optional, for work on a site or a book; leave it out for ad-hoc text): `glossary` is a list of
+`{"term", "translation", "variants"?}` for the target language. A unit that uses a term goes to the engine with a line
+`Terminology: translate "<term>" as "<translation>".`; each sentence is then checked for the translation (Unicode-aware,
+tolerant of inflection: a word of five letters or more matches by its stem, `variants` lists other forms), and a
+sentence that misses it goes to the **editor** (`translate-editor`: Qwen3-30B on the DGX, Qwen4-Max as fallback), which
+also repairs sentences still failing a check after the retries. Measured 2026-12-11 on eight sentences whose glossary
+choice differs from the engine's usual one: plain 3/8, the term written into the source 5/8 (and it garbled one
+sentence), the terminology line 7/8, with the editor's repair 8/8.
+
+The editor can also fix the names and recurring terms of a longer document by itself (`consistency`, in the code, off
+and not offered): on the sample document its renderings were worse than the engine's own (Neptune left in English in
+German), so it stays off until it checks consistency after translation instead of imposing its own forms.
+
+Not yet (RFC-0018 order): consistency checked after translation, transcripts, and the evaluation as the eval harness's
+goal 3.
 
 ## Develop
 

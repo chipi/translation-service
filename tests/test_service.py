@@ -39,7 +39,7 @@ class FakeEngine:
         self.misalign_context = misalign_context
         self.drop_link = drop_link
 
-    async def translate(self, text: str, source: str, target: str) -> Answer:
+    async def translate(self, text: str, source: str, target: str, terms=None) -> Answer:
         self.calls.append(text)
         lines = parse_numbered(text) if "\n" in text or text[:3].rstrip(".").isdigit() else None
         if lines is None:
@@ -154,11 +154,11 @@ def test_checks():
 @pytest.fixture(scope="module")
 def client():
     # One client for the module: the MCP session manager runs once per process.
-    real = app_module.translator.engine
-    app_module.translator.engine = FakeEngine()
+    real, editor = app_module.translator.engine, app_module.translator.editor
+    app_module.translator.engine, app_module.translator.editor = FakeEngine(), None
     with TestClient(app_module.app) as c:
         yield c
-    app_module.translator.engine = real
+    app_module.translator.engine, app_module.translator.editor = real, editor
 
 
 def test_http_faces(client):
@@ -216,9 +216,9 @@ def test_translate_without_source_detects_it():
 
 
 class SlowEngine(FakeEngine):
-    async def translate(self, text: str, source: str, target: str) -> Answer:
+    async def translate(self, text: str, source: str, target: str, terms=None) -> Answer:
         await asyncio.sleep(0.3)
-        return await super().translate(text, source, target)
+        return await super().translate(text, source, target, terms)
 
 
 def test_long_translation_answers_running_then_done(client):
@@ -233,3 +233,100 @@ def test_long_translation_answers_running_then_done(client):
         assert client.post("/v1/translate", json={"text": "Hi.", "target": "xx"}).status_code == 422
     finally:
         app_module.translator.engine = FakeEngine()
+
+
+def test_glossary_matching_tolerates_inflection_and_scripts():
+    from translation_service import glossary as gl
+
+    e = gl.Entry("launch window", "Startfenster")
+    assert gl.mentions(e, "The Launch Window opens today.")
+    assert gl.rendered(e, "Das Startfensters Beginn") and not gl.rendered(e, "Der Startzeitraum")
+    sr = gl.Entry("orbit", "орбита")
+    assert gl.rendered(sr, "на орбити око Земље") and not gl.rendered(sr, "на путањи")
+    assert gl.missing([e, sr], "The launch window and the orbit.", "Das Startfenster und die Bahn.") == [sr]
+    with pytest.raises(ValueError):
+        gl.parse([{"term": "x"}])
+
+
+class TermEngine(FakeEngine):
+    """Follows the terminology it is given, unless told to ignore it."""
+
+    def __init__(self, ignore: bool = False):
+        super().__init__()
+        self.ignore = ignore
+        self.seen_terms: list = []
+
+    async def translate(self, text, source, target, terms=None):
+        self.seen_terms.append(terms or [])
+        answer = await super().translate(text, source, target)
+        if terms and not self.ignore:
+            for t, r in terms:
+                answer.text = answer.text.replace(t, r)
+        return answer
+
+
+class FakeEditor:
+    def __init__(self, found=None):
+        self.found = found or []
+        self.repairs: list = []
+
+    async def find_terms(self, prose, source, target):
+        return self.found
+
+    async def repair(self, sentence, output, problems, src, tgt):
+        self.repairs.append(problems)
+        return output.replace("launch window", "Startfenster")
+
+    async def aclose(self):
+        pass
+
+
+def test_glossary_terms_reach_the_engine_only_where_used():
+    from translation_service import glossary as gl
+
+    engine = TermEngine()
+    doc = "The launch window opens on Tuesday.\n\n# Other\n"
+    out, report = run(Translator(engine), doc, "de", "en", glossary=[gl.Entry("launch window", "Startfenster")])
+    assert "Startfenster" in out and report.term_misses == 0 and report.term_uses == 1
+    assert engine.seen_terms[0] == [("launch window", "Startfenster")]
+
+
+def test_a_missed_term_goes_to_the_editor_and_is_repaired():
+    from translation_service import glossary as gl
+
+    editor = FakeEditor()
+    out, report = run(
+        Translator(TermEngine(ignore=True), editor=editor),
+        "The launch window opens on Tuesday.\n",
+        "de",
+        "en",
+        glossary=[gl.Entry("launch window", "Startfenster")],
+    )
+    assert "Startfenster" in out and report.repairs == 1 and report.repaired == 1 and report.failed == []
+    assert editor.repairs[0] == ['the term "launch window" must be translated as "Startfenster"']
+
+
+def test_an_unrepaired_term_is_reported():
+    from translation_service import glossary as gl
+
+    out, report = run(
+        Translator(TermEngine(ignore=True)),
+        "The launch window opens on Tuesday.\n",
+        "de",
+        "en",
+        glossary=[gl.Entry("launch window", "Startfenster")],
+    )
+    assert report.term_misses == 1 and report.failed[0]["reason"].startswith("term missing: launch window")
+
+
+def test_consistency_asks_the_editor_only_for_longer_documents():
+    from translation_service import glossary as gl
+
+    editor = FakeEditor(found=[gl.Entry("Voyager", "Voyager", origin="editor")])
+    _, report = run(Translator(TermEngine(), editor=editor), "Voyager flew on.\n", "de", "en", consistency=True)
+    assert report.glossary == []
+    long = " ".join(f"Voyager passed planet {i}." for i in range(9)) + "\n"
+    _, report = run(Translator(TermEngine(), editor=editor), long, "de", "en", consistency=True)
+    assert [e.term for e in report.glossary] == ["Voyager"] and report.glossary[0].origin == "editor"
+    _, report = run(Translator(TermEngine(), editor=editor), long, "de", "en", consistency=False)
+    assert report.glossary == []

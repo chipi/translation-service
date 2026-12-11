@@ -53,8 +53,15 @@ class Engine:
     async def aclose(self) -> None:
         await self.client.aclose()
 
-    async def translate(self, text: str, source: str, target: str) -> Answer:
+    async def translate(
+        self, text: str, source: str, target: str, terms: list[tuple[str, str]] | None = None
+    ) -> Answer:
         prompt = PROMPT.format(sn=name(source), sc=source, tn=name(target), tc=target, text=text)
+        if terms:
+            # TranslateGemma follows a terminology line placed before its request (7 of 8 terms in a 2026-12-11 test,
+            # against 3 of 8 without it and 5 of 8 with the target term written into the source).
+            lines = "\n".join(f'Terminology: translate "{t}" as "{r}".' for t, r in terms)
+            prompt = prompt.replace("Please translate the following", lines + "\nPlease translate the following", 1)
         resp = await self.client.post(
             "/chat/completions",
             json={
