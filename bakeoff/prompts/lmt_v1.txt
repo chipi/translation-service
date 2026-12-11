@@ -1,0 +1,3 @@
+Translate the following text from {source_name} into English:
+{source_name}: {text}
+English:

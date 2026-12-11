@@ -1,0 +1,19 @@
+{
+ "system": "tr_lmt60_8b_dgx_sent",
+ "dataset": "tr_episodes_v3",
+ "concurrency": 4,
+ "units": 292,
+ "errors": 0,
+ "wall_s": 328.3,
+ "units_per_min": 53.36,
+ "completion_tok_per_s": 93.97,
+ "latency_s": {
+  "p50": 2.39,
+  "p90": 12.13,
+  "p99": 26.64,
+  "max": 29.6
+ },
+ "measured_at": "2026-12-10T21:26:39Z",
+ "first_errors": [],
+ "note": "One request per sentence (LMT-60 merges numbered lines), so a unit is several sequential requests. KV cache 14,560 tokens; no queueing expected at 4 in flight. Served FP8."
+}

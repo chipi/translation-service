@@ -1,0 +1,50 @@
+# MiLMMT-46-12B as a translation-bakeoff candidate (RFC-0017 §3), for infra's review; run by infra only, in a window
+# the operator approves, with llama-vision paused. Modelled on chipi/infra infra/ai/vllm/translate/docker-compose.yml.
+#
+# Memory (observed 2026-12-10T17:49:33Z, all three prod services up): MemAvailable 8 GiB; llama-vision holds
+# 9,210 MiB of GPU memory plus 3.1 GiB resident, so pausing it leaves ~20 GiB. The bf16 weights are 24.4 GB and
+# do not fit, so the candidate is served with online FP8 weights (~12.5 GiB), which is also how a winner would be
+# deployed beside prod. The arm is recorded as FP8, not as the published bf16.
+# Budget: weights ~12.5 GiB + a pinned 2 GiB KV cache + activations and CUDA graphs. With --kv-cache-memory-bytes set,
+# --gpu-memory-utilization gates only the start check, not the footprint (infra's reading, not verified): infra watches
+# MemAvailable live during the window.
+# The model is Gemma3ForConditionalGeneration: images are disabled so the vision tower takes no cache.
+services:
+  bakeoff-candidate:
+    image: nvcr.io/nvidia/vllm:26.05-py3
+    container_name: bakeoff-milmmt
+    runtime: nvidia
+    network_mode: host
+    ipc: host
+    environment:
+      - HF_HOME=/opt/llm-models/huggingface
+      - VLLM_CACHE_ROOT=/opt/llm-models/vllm-cache
+      - VLLM_PORT=8094                      # engine ZMQ on 8095, clear of 8091 and 8093
+    volumes:
+      - /opt/llm-models/huggingface:/opt/llm-models/huggingface
+      - /opt/llm-models/vllm-cache:/opt/llm-models/vllm-cache
+    command:
+      - vllm
+      - serve
+      - xiaomi-research/MiLMMT-46-12B-v1.0
+      - --revision=a27dbbb37142ff076990820a1c9f0827beb5d6ea
+      - --host=127.0.0.1                     # reached only through an ssh tunnel from the X3 (8007 is outside the tailnet grant)
+      - --port=8007                         # free: 8000/8001/8003/8004/8005/8006/9000 are taken
+      - --api-key=${BAKEOFF_API_KEY:?infra gives the key at the window; it is deleted after}
+      - --dtype=bfloat16
+      - --quantization=fp8
+      - --gpu-memory-utilization=0.14
+      - --kv-cache-memory-bytes=2147483648
+      - --max-model-len=4096                # translate's: 2,048 in + 2,048 out
+      - --limit-mm-per-prompt={"image":0}
+      - --served-model-name
+      - milmmt-46-12b
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8007/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30m

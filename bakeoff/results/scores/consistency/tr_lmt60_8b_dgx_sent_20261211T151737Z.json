@@ -1,0 +1,122 @@
+{
+ "run_id": "tr_lmt60_8b_dgx_sent_20261211T151737Z",
+ "dataset_id": "tr_episodes_whole_v1",
+ "documents": 9,
+ "repeated_names": 261,
+ "ratio": 0.9579,
+ "misaligned_units": 0,
+ "per_doc": {
+  "20243813": {
+   "repeated": 16,
+   "consistent": 16,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "01771a14": {
+   "repeated": 16,
+   "consistent": 15,
+   "ratio": 0.9375,
+   "inconsistent": {
+    "JEP": [
+     "JEP",
+     "JEP do",
+     "JEP la"
+    ]
+   }
+  },
+  "31427e1b": {
+   "repeated": 12,
+   "consistent": 10,
+   "ratio": 0.8333,
+   "inconsistent": {
+    "Frédéric Mislin": [
+     "Frederic Mislin",
+     "Frédéric Mislin"
+    ],
+    "France": [
+     "France",
+     "French"
+    ]
+   }
+  },
+  "bd22a093": {
+   "repeated": 14,
+   "consistent": 13,
+   "ratio": 0.9286,
+   "inconsistent": {
+    "Kahn": [
+     "I'm Kahn",
+     "Kahn",
+     "Kahn de",
+     "Kahn do"
+    ]
+   }
+  },
+  "6e73ed89": {
+   "repeated": 79,
+   "consistent": 77,
+   "ratio": 0.9747,
+   "inconsistent": {
+    "Brasil de Comunicação": [
+     "Brasil de Comunicação",
+     "Brazil de Comunicação"
+    ],
+    "Júris Racial": [
+     "Júris Racial",
+     "Racial Jury"
+    ]
+   }
+  },
+  "2bd217e9": {
+   "repeated": 31,
+   "consistent": 31,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "abdadd71": {
+   "repeated": 32,
+   "consistent": 29,
+   "ratio": 0.9062,
+   "inconsistent": {
+    "David Lissnard": [
+     "David Lissnard",
+     "David Lissnard de",
+     "Does David Lissnard",
+     "Lissnard"
+    ],
+    "France": [
+     "Cannes",
+     "France"
+    ],
+    "Nouvelle Énergie": [
+     "New Energy",
+     "Nouvelle Énergie"
+    ]
+   }
+  },
+  "76951592": {
+   "repeated": 26,
+   "consistent": 25,
+   "ratio": 0.9615,
+   "inconsistent": {
+    "Parlamento": [
+     "<missing>",
+     "Lantag",
+     "Parliament"
+    ]
+   }
+  },
+  "76899762": {
+   "repeated": 35,
+   "consistent": 34,
+   "ratio": 0.9714,
+   "inconsistent": {
+    "André Asmalm": [
+     "André Asmal",
+     "André Asmalm",
+     "Asmalm"
+    ]
+   }
+  }
+ }
+}

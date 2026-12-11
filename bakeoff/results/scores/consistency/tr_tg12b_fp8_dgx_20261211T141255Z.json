@@ -1,0 +1,106 @@
+{
+ "run_id": "tr_tg12b_fp8_dgx_20261211T141255Z",
+ "dataset_id": "tr_episodes_whole_v1",
+ "documents": 9,
+ "repeated_names": 260,
+ "ratio": 0.9654,
+ "misaligned_units": 1,
+ "per_doc": {
+  "20243813": {
+   "repeated": 16,
+   "consistent": 15,
+   "ratio": 0.9375,
+   "inconsistent": {
+    "Scuola Leonardo da Vinci": [
+     "Leonardo da Vinci School",
+     "Scuola Leonardo da Vinci"
+    ]
+   }
+  },
+  "01771a14": {
+   "repeated": 16,
+   "consistent": 16,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "31427e1b": {
+   "repeated": 12,
+   "consistent": 11,
+   "ratio": 0.9167,
+   "inconsistent": {
+    "France": [
+     "France",
+     "French"
+    ]
+   }
+  },
+  "bd22a093": {
+   "repeated": 14,
+   "consistent": 14,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "6e73ed89": {
+   "repeated": 79,
+   "consistent": 76,
+   "ratio": 0.962,
+   "inconsistent": {
+    "Brasil Digital": [
+     "Brasil Digital",
+     "Brazil Digital"
+    ],
+    "Júris Racial": [
+     "Júris Racial",
+     "Racial Juris"
+    ],
+    "Rádio Câmara de Brasília": [
+     "Câmara de Brasília",
+     "Radio Câmara"
+    ]
+   }
+  },
+  "2bd217e9": {
+   "repeated": 31,
+   "consistent": 30,
+   "ratio": 0.9677,
+   "inconsistent": {
+    "Kiev": [
+     "Kiev",
+     "Kyiv"
+    ]
+   }
+  },
+  "abdadd71": {
+   "repeated": 32,
+   "consistent": 31,
+   "ratio": 0.9688,
+   "inconsistent": {
+    "Benoît": [
+     "Benoit",
+     "Benoît"
+    ]
+   }
+  },
+  "76951592": {
+   "repeated": 25,
+   "consistent": 25,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "76899762": {
+   "repeated": 35,
+   "consistent": 33,
+   "ratio": 0.9429,
+   "inconsistent": {
+    "Francia": [
+     "France",
+     "French"
+    ],
+    "Canarie": [
+     "Barnier",
+     "Canary Islands"
+    ]
+   }
+  }
+ }
+}

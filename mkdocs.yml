@@ -1,0 +1,99 @@
+site_name: translation-service
+site_description: Whole documents in, assembled translations out, for every agent and chat on the homelab's tailnet.
+site_url: https://chipi.github.io/translation-service/
+site_author: chipi
+repo_name: chipi/translation-service
+repo_url: https://github.com/chipi/translation-service
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: site
+strict: true
+validation:
+  links:
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.top
+    - navigation.indexes
+    - navigation.sections
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - Home: index.md
+  - User guide:
+      - Getting started: guide/getting-started.md
+      - Usage: guide/usage.md
+      - Reference: guide/reference.md
+      - Operations: guide/operations.md
+  - Architecture: architecture.md
+  - The bake-off: bakeoff.md
+  - Product (PRD):
+      - prd/README.md
+      - PRD-0001 — The translation service: prd/PRD-0001-translation-service.md
+  - Decisions (ADR):
+      - adr/README.md
+      - ADR-0001 — TranslateGemma FP8 is the engine: adr/ADR-0001-translategemma-fp8-engine.md
+      - ADR-0002 — Plain-chat template and gateway fallback: adr/ADR-0002-plain-chat-template-and-gateway-fallback.md
+      - ADR-0003 — Units with context, raw Markdown: adr/ADR-0003-units-with-context-and-raw-markdown.md
+      - ADR-0004 — Glossary and the editor model: adr/ADR-0004-glossary-terminology-lines-and-editor.md
+      - ADR-0005 — Bounded waits and jobs: adr/ADR-0005-bounded-waits-and-jobs.md
+      - ADR-0006 — Own repo, home of translation: adr/ADR-0006-own-repo-and-docs-home.md
+  - Proposals (RFC):
+      - rfc/README.md
+      - RFC-0016 — The engine bake-off: rfc/RFC-0016-translation-engine-bakeoff.md
+      - RFC-0017 — The bake-off, stage 2: rfc/RFC-0017-translation-bakeoff-stage2.md
+      - RFC-0018 — The translation service: rfc/RFC-0018-translation-service.md
+  - History: history/README.md
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/chipi/translation-service

@@ -1,0 +1,116 @@
+{
+ "run_id": "tr_milmmt46_12b_dgx_20261211T155749Z",
+ "dataset_id": "tr_episodes_whole_v1",
+ "documents": 9,
+ "repeated_names": 260,
+ "ratio": 0.9615,
+ "misaligned_units": 2,
+ "per_doc": {
+  "20243813": {
+   "repeated": 16,
+   "consistent": 16,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "01771a14": {
+   "repeated": 16,
+   "consistent": 14,
+   "ratio": 0.875,
+   "inconsistent": {
+    "JEP": [
+     "JEP",
+     "JEP do",
+     "JEP la"
+    ],
+    "Orestes": [
+     "Orestes",
+     "The Oresteia"
+    ]
+   }
+  },
+  "31427e1b": {
+   "repeated": 12,
+   "consistent": 11,
+   "ratio": 0.9167,
+   "inconsistent": {
+    "France": [
+     "France",
+     "French"
+    ]
+   }
+  },
+  "bd22a093": {
+   "repeated": 13,
+   "consistent": 12,
+   "ratio": 0.9231,
+   "inconsistent": {
+    "Kahn": [
+     "I'm Kahn",
+     "Kahn",
+     "Kahn de",
+     "Kahn do"
+    ]
+   }
+  },
+  "6e73ed89": {
+   "repeated": 79,
+   "consistent": 77,
+   "ratio": 0.9747,
+   "inconsistent": {
+    "Voz do Brasil": [
+     "Brazil",
+     "Voz do Brasil"
+    ],
+    "Júris Racial": [
+     "Júris Racial",
+     "Racial Jury"
+    ]
+   }
+  },
+  "2bd217e9": {
+   "repeated": 31,
+   "consistent": 31,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "abdadd71": {
+   "repeated": 32,
+   "consistent": 30,
+   "ratio": 0.9375,
+   "inconsistent": {
+    "David Lissnard": [
+     "David Lissnard",
+     "David Lissnard's di",
+     "David Lysnard",
+     "Is David Lissnard",
+     "Lissnard"
+    ],
+    "Républicains": [
+     "Les Républicains",
+     "Republicans"
+    ]
+   }
+  },
+  "76951592": {
+   "repeated": 26,
+   "consistent": 26,
+   "ratio": 1.0,
+   "inconsistent": {}
+  },
+  "76899762": {
+   "repeated": 35,
+   "consistent": 33,
+   "ratio": 0.9429,
+   "inconsistent": {
+    "Canarie": [
+     "Barnier",
+     "Canary Islands"
+    ],
+    "Ministero de": [
+     "Ministries",
+     "Spanish Ministry"
+    ]
+   }
+  }
+ }
+}

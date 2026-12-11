@@ -1,86 +1,127 @@
 # translation-service
 
-The operator's universal translation engine as a service: one `translate` operation that takes a whole document
-(Markdown or plain text) and returns the assembled translation with a report, for any agent or harness on the
-tailnet.
+**Whole documents in, assembled translations out**: one `translate` tool for every agent and chat on the homelab's
+tailnet, with Markdown kept intact, every sentence checked, and a report of exactly what happened.
 
-Design: [RFC-0018](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/rfc/RFC-0018-translation-service.md).
-The engine was chosen by the translation bake-off
-([RFC-0017](https://github.com/chipi/agentic-ai-homelab/blob/main/docs/rfc/RFC-0017-translation-bakeoff-stage2.md)):
-TranslateGemma 12B at FP8 on the DGX, behind the homelab's LiteLLM gateway (alias `translate`, which falls back to
-`translate-cloud`, Qwen4-Max, when the DGX engine is down).
+[![ci](https://github.com/chipi/translation-service/actions/workflows/ci.yml/badge.svg)](https://github.com/chipi/translation-service/actions/workflows/ci.yml)
+[![docs](https://github.com/chipi/translation-service/actions/workflows/docs.yml/badge.svg)](https://chipi.github.io/translation-service/)
 
-## Use it
+**Docs:** [chipi.github.io/translation-service](https://chipi.github.io/translation-service/): user guide, reference,
+architecture, PRD, ADRs, RFCs, and the bake-off that chose the engine.
 
-| Caller | Endpoint |
-|---|---|
-| Claude Code and other MCP harnesses | `https://translate.tail6d0ed4.ts.net/mcp` (streamable HTTP; tools `translate` (with an optional `glossary`), `translation_result`, `detect_language`, `languages`) |
-| Open WebUI (OpenAPI tool server) | `https://translate.tail6d0ed4.ts.net` (`/openapi.json`) |
-| HTTP | `POST /v1/translate?wait=240` `{"text", "target", "source"?, "format"?, "glossary"?}`; `GET /v1/jobs/{job_id}?wait=240` |
+---
 
-```sh
-claude mcp add --transport http translation https://translate.tail6d0ed4.ts.net/mcp
+## Why
+
+Agents are bad at translating long documents through a translation model: they split text badly, lose formatting,
+stitch pieces back wrong, and never notice a dropped sentence. MT engines are good at translating sentences and bad at
+everything around them. This service does everything around them in code, and lets the engine do only what it is
+good at.
+
+```text
+you:      "Translate docs/guide.md into German"
+agent:    translate(text=<the whole file>, target="de")
+service:  detect source -> split by structure -> 4 units in parallel on the DGX -> check every sentence
+          -> retry / repair what fails -> reassemble -> translation + report
 ```
 
-Languages are ISO 639-1 codes (`GET /v1/languages`). Leave `source` out and it is detected (lingua, over the
-document's prose); `detect_language` / `POST /v1/detect` answers that alone.
+## What it does
 
-## How it works
+- **Whole documents, one call.** Markdown or plain text; headings, lists, quotes, tables, code blocks, links, URLs and
+  inline code come back where they were.
+- **Nothing dropped silently.** Each sentence is checked (not empty, not cut short, links and code unchanged, glossary
+  terms present). Failures are retried without context, then per sentence, then repaired by an editor model; whatever
+  still fails is listed in the report.
+- **Source detection.** Leave `source` out.
+- **Glossaries, when you need them.** For a site or a book, pass `term -> translation` pairs; they go to the engine
+  where used, are checked (inflection-tolerant, any script), and missed ones are repaired. For ad-hoc text, pass
+  nothing.
+- **Long documents** answer within 240 s or hand back a job to follow, so chat tool timeouts never lose work.
+- **Always answers.** TranslateGemma 12B (FP8) on the DGX; when it is down the gateway falls back to Qwen4-Max, and the
+  report says which engine answered.
+- **Every harness.** MCP for Claude Code, opencode, Open WebUI and LibreChat; OpenAPI and plain HTTP for the rest.
 
-1. **Segment** by structure: fenced code, front matter, HTML lines and table rules stay as they are; headings, list
-   items and quotes keep their markers; table cells are translated one by one; a paragraph, quote or list item
-   hard-wrapped across lines is joined into one block.
-2. **Units**: the document's sentences in order, packed up to 8 sentences or 1,500 characters (headings and cells go with
-   their neighbours), each with the two source sentences before it as context. Markdown is sent as it is: tested on
-   TranslateGemma, links and inline code survived in 17 of 18 sentences, placeholders did worse.
-3. **Translate** the units 4 at a time through the gateway, as numbered lines.
-4. **Check** each sentence (not empty, not cut short, every link target, URL and inline code span unchanged) and
-   **retry**: without context, then sentence by sentence. A sentence that still fails keeps its last output (or its
-   source) and is listed in the report, never dropped.
-5. **Assemble** and **report**: units, calls, retries, failed sentences, which engine answered and how often the
-   gateway fell back.
+## Quick start
 
-Measured 2026-12-11 on `tests/data/sample.md` (220 words, en to de, ja and sr): 3 calls, no retries, about 60 s per
-1,000 words.
+```sh
+claude mcp add --transport http --scope user translation https://translate.tail6d0ed4.ts.net/mcp
+```
 
-**Long documents**: a call waits up to 240 s (`TOOL_WAIT_SECONDS`, under the harnesses' tool timeouts). A document not
-done by then answers `status: running` with a `job_id` and its progress (units done of units); `translation_result`
-(or `GET /v1/jobs/{job_id}`) waits again. Jobs are kept in memory for an hour; a restart of the service loses the
-running ones.
+Then: *"translate this into Japanese"*. Or over HTTP (the answer below is abridged):
 
-**Glossary** (optional, for work on a site or a book; leave it out for ad-hoc text): `glossary` is a list of
-`{"term", "translation", "variants"?}` for the target language. A unit that uses a term goes to the engine with a line
-`Terminology: translate "<term>" as "<translation>".`; each sentence is then checked for the translation (Unicode-aware,
-tolerant of inflection: a word of five letters or more matches by its stem, `variants` lists other forms), and a
-sentence that misses it goes to the **editor** (`translate-editor`: Qwen3-30B on the DGX, Qwen4-Max as fallback), which
-also repairs sentences still failing a check after the retries. Measured 2026-12-11 on eight sentences whose glossary
-choice differs from the engine's usual one: plain 3/8, the term written into the source 5/8 (and it garbled one
-sentence), the terminology line 7/8, with the editor's repair 8/8.
+```sh
+curl -s https://translate.tail6d0ed4.ts.net/v1/translate -H 'Content-Type: application/json' \
+  -d '{"text": "# Hello\n\nThe launch window opens on Tuesday.", "target": "de",
+       "glossary": [{"term": "launch window", "translation": "Startfenster"}]}' | jq
+```
 
-The editor can also fix the names and recurring terms of a longer document by itself (`consistency`, in the code, off
-and not offered): on the sample document its renderings were worse than the engine's own (Neptune left in English in
-German), so it stays off until it checks consistency after translation instead of imposing its own forms.
+```json
+{
+  "status": "done",
+  "translation": "# Hallo\n\nDas Startfenster öffnet sich am Dienstag.",
+  "report": {"source": "en", "source_detected": true, "units": 1, "failed": [], "term_uses": 1, "term_misses": 0,
+             "engines": {"http://100.69.49.126:8005/v1": 1}, "fallbacks": 0, "seconds": 2.1}
+}
+```
 
-Not yet (RFC-0018 order): consistency checked after translation, transcripts, and the evaluation as the eval harness's
-goal 3.
+Open WebUI, LibreChat and opencode: [Getting started](https://chipi.github.io/translation-service/guide/getting-started/).
+Every parameter and report field: [Reference](https://chipi.github.io/translation-service/guide/reference/).
+
+## Measured
+
+| | |
+|---|---|
+| Speed | about 60 s per 1,000 words on the DGX (4 units in parallel) |
+| Chat fidelity | Open WebUI's Translate model returns the service's output unchanged, 4/4 documents (de, ja, sr, it) |
+| Glossary | 8/8 terms carried on the test set (3/8 without the glossary) |
+| Markdown | links and inline code survived raw in 17/18 test sentences; the checks flag a changed one for retry |
+| Engine | TranslateGemma FP8 within the 0.0027 CometKiwi margin of bf16 on whole episodes, with 10.9 GiB less GPU memory |
+
+## How it fits
+
+```text
+Claude Code / opencode / Open WebUI / LibreChat / HTTP
+        |  MCP, OpenAPI, HTTP (tailnet only)
+        v
+Caddy  translate.tail6d0ed4.ts.net  ->  translation-service (this repo, on the homelab mini)
+        |  translate, translate-editor  (one gateway key, three aliases, $5 budget)
+        v
+LiteLLM gateway  ->  DGX: TranslateGemma 12B FP8 (:8005), Qwen3-30B editor (:8003)
+                 ->  fallback: Qwen4-Max (Alibaba token plan)
+```
+
+Design and decisions: [Architecture](https://chipi.github.io/translation-service/architecture/),
+[ADRs](docs/adr/README.md), [RFC-0018](docs/rfc/RFC-0018-translation-service.md).
+
+## Repository
+
+| Path | What |
+|---|---|
+| `src/translation_service/` | the service: segmentation, units, engine, checks, glossary, editor, jobs, MCP and HTTP faces |
+| `tests/` | unit tests with fake engines (no network) |
+| `scripts/` | live checks against the real gateway, and the chat-template checks |
+| `vllm/` | the engine's plain-chat template, mounted on the DGX by chipi/infra |
+| `docs/` | the docs site: guide, architecture, PRD, ADRs, RFCs, history |
+| `bakeoff/` | the bake-off's code and score summaries; its data is private ([why](docs/bakeoff.md#reproducing-it)) |
 
 ## Develop
 
 ```sh
-uv sync
-uv run pytest -q && uv run ruff check . && uv run ruff format --check .
-set -a; . ~/.config/translation-service/gateway.env; set +a
-uv run python scripts/live_check.py tests/data/sample.md en de ja   # through the real gateway
+make install       # uv: service, dev and docs dependencies
+make ci            # lint, format check, tests, strict docs build
+make docs-serve    # the site at http://127.0.0.1:8765
+make live-check    # the sample document through the real gateway (needs GATEWAY_KEY)
+make help          # everything else
 ```
 
-`scripts/template_check.py` and `scripts/chat_vs_completions.py` are the checks behind the DGX's plain-chat template
-(`vllm/`); they read the private translation-bakeoff checkout next to this one.
+Python 3.12, FastAPI, the MCP Python SDK, lingua, uv. Contributor and agent rules: [AGENTS.md](AGENTS.md).
 
-## Deploy (homelab mini)
+## Deploy
 
-`~/translation-service` is a checkout of this repo with `.env` (mode 600, `GATEWAY_KEY`, see `.env.example`);
-`docker compose up -d --build`. The homelab's Caddy serves it as `translate.tail6d0ed4.ts.net` over `translation_ui`.
+On the homelab mini, in `~/translation-service` with its `.env` (`GATEWAY_KEY`): `make deploy`.
+[Operations](https://chipi.github.io/translation-service/guide/operations/) covers rollback and observability.
 
 ## Not in this repo
 
-Keys, `.env` files and any publisher text. Evaluation data lives in the private translation-bakeoff project.
+Keys and `.env` files; podcast text (the bake-off's datasets and runs stay in the private `chipi/translation-bakeoff`);
+the gateway and UI configuration (agentic-ai-homelab); the engine's container (chipi/infra).

@@ -1,0 +1,46 @@
+# TranslateGemma 12B at online FP8, the baseline's own model and prompt with half its weight memory (RFC-0016 §5's
+# arm, never run until 2026-12-11; the advisor's review: the cheapest test of "same quality, less memory"). For infra's
+# review, run by infra only in an operator-approved window, llama-vision paused. Same shape as candidate-milmmt.yml.
+#
+# Weights: the revision vllm-translate serves (d1b225e1…), already in the DGX's cache. bf16 they are 23.3 GiB; online
+# FP8 about 12 GiB, like MiLMMT's 12.46 GiB at the same size. Same 2 GiB KV and 4,096 tokens as the other candidates.
+# Gemma3ForConditionalGeneration: images disabled.
+services:
+  bakeoff-candidate:
+    image: nvcr.io/nvidia/vllm:26.05-py3
+    container_name: bakeoff-tg-fp8
+    runtime: nvidia
+    network_mode: host
+    ipc: host
+    environment:
+      - HF_HOME=/opt/llm-models/huggingface
+      - VLLM_CACHE_ROOT=/opt/llm-models/vllm-cache
+      - VLLM_PORT=8094                      # engine ZMQ on 8095, clear of 8091 and 8093
+    volumes:
+      - /opt/llm-models/huggingface:/opt/llm-models/huggingface
+      - /opt/llm-models/vllm-cache:/opt/llm-models/vllm-cache
+    command:
+      - vllm
+      - serve
+      - google/translategemma-12b-it
+      - --revision=d1b225e1caa17f1ddc7e62065d8637d0923f34e2
+      - --host=127.0.0.1                     # reached only through an ssh tunnel from the X3 (8007 is outside the tailnet grant)
+      - --port=8007
+      - --api-key=${BAKEOFF_API_KEY:?infra gives the key at the window; it is deleted after}
+      - --dtype=bfloat16
+      - --quantization=fp8
+      - --gpu-memory-utilization=0.14
+      - --kv-cache-memory-bytes=2147483648
+      - --max-model-len=4096
+      - --limit-mm-per-prompt={"image":0}
+      - --served-model-name
+      - tg-12b-fp8
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8007/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30m

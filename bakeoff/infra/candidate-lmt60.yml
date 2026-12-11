@@ -1,0 +1,46 @@
+# LMT-60-8B as a translation-bakeoff candidate (RFC-0017 §3), for infra's review; run by infra only, in a window
+# the operator approves, with llama-vision paused. Modelled on chipi/infra infra/ai/vllm/translate/docker-compose.yml.
+#
+# Memory: see candidate-milmmt.yml (~20 GiB with llama-vision paused). The bf16 weights are 16.4 GB; with a KV cache
+# that would leave under 2 GiB on a host whose September freezes followed low free memory, so this one is also served
+# with online FP8 weights (~8.5 GiB). The arm is recorded as FP8.
+# Budget: weights ~8.5 GiB + a pinned 2 GiB KV cache + activations and CUDA graphs; see candidate-milmmt.yml on
+# --gpu-memory-utilization.
+services:
+  bakeoff-candidate:
+    image: nvcr.io/nvidia/vllm:26.05-py3
+    container_name: bakeoff-lmt60
+    runtime: nvidia
+    network_mode: host
+    ipc: host
+    environment:
+      - HF_HOME=/opt/llm-models/huggingface
+      - VLLM_CACHE_ROOT=/opt/llm-models/vllm-cache
+      - VLLM_PORT=8094                      # engine ZMQ on 8095, clear of 8091 and 8093
+    volumes:
+      - /opt/llm-models/huggingface:/opt/llm-models/huggingface
+      - /opt/llm-models/vllm-cache:/opt/llm-models/vllm-cache
+    command:
+      - vllm
+      - serve
+      - NiuTrans/LMT-60-8B
+      - --revision=c77b9bf3b01db78174e7be3ec1d4927e3a0454f7
+      - --host=127.0.0.1                     # reached only through an ssh tunnel from the X3 (8007 is outside the tailnet grant)
+      - --port=8007
+      - --api-key=${BAKEOFF_API_KEY:?infra gives the key at the window; it is deleted after}
+      - --dtype=bfloat16
+      - --quantization=fp8
+      - --gpu-memory-utilization=0.10
+      - --kv-cache-memory-bytes=2147483648
+      - --max-model-len=4096
+      - --served-model-name
+      - lmt-60-8b
+    logging:
+      driver: json-file
+      options: { max-size: "50m", max-file: "3" }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8007/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30m

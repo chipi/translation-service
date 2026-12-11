@@ -7,3 +7,7 @@ __pycache__/
 .build/
 tests/data/sample.*.md
 tests/data/sample.*.consistency-*.md
+
+# the bake-off's private data (chipi/translation-bakeoff), linked by `make bakeoff-link`
+bakeoff/data
+site/

@@ -1,0 +1,19 @@
+{
+ "system": "tr_milmmt46_12b_dgx",
+ "dataset": "tr_episodes_v3",
+ "concurrency": 4,
+ "units": 292,
+ "errors": 0,
+ "wall_s": 1217.7,
+ "units_per_min": 14.39,
+ "completion_tok_per_s": 27.51,
+ "latency_s": {
+  "p50": 8.8,
+  "p90": 44.52,
+  "p99": 100.27,
+  "max": 113.44
+ },
+ "measured_at": "2026-12-10T20:46:03Z",
+ "first_errors": [],
+ "note": "KV cache pinned at 2 GiB = 6,870 tokens (infra, boot log): about 3 requests of ~2k tokens at once, so 4 in flight queued. TranslateGemma was serving the v3 run on the same DGX at the same time. Not a clean speed figure."
+}

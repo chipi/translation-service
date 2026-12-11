@@ -1,0 +1,18 @@
+{
+ "system": "tr_tg12b_dgx",
+ "dataset": "tr_episodes_v2",
+ "concurrency": 4,
+ "units": 222,
+ "errors": 0,
+ "wall_s": 735.8,
+ "units_per_min": 18.1,
+ "completion_tok_per_s": 34.58,
+ "latency_s": {
+  "p50": 7.91,
+  "p90": 29.51,
+  "p99": 77.75,
+  "max": 86.77
+ },
+ "measured_at": "2026-12-10T13:49:05Z",
+ "first_errors": []
+}
