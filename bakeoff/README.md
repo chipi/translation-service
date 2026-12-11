@@ -50,14 +50,33 @@ make bakeoff-link                              # bakeoff/data -> ../translation-
 bakeoff/scripts/run_arm.sh SYSTEM_ID GOAL_ID   # DATASETS=... overrides the goal's datasets
 ```
 
-`adapter.py` is byte-identical to the one the recorded runs were made with, so their adapter fingerprint still
-matches.
+evh identifies the adapter by its code's behaviour (comments, docstrings and path do not count), and the move kept it: `a41d5c9fdeae`, the same as the private repo's last adapter (`eac2b4a`, 2026-12-11 18:37). The recorded runs carry `961f8ee8e134` or older because the adapter changed after the last run (the score cache pinned in it), before the move.
 
 Runs record the data repo's commit: commit `data/` before a run. Arms call paid or GPU-hosted models (DeepL key in
 `~/.config/translation-bakeoff/`, the dev LiteLLM, the DGX over a tunnel); none of the above does.
 
 Editing `adapter.py` or `rules.py` changes the scorer's fingerprint the harness records, so a run made from an older copy
 is not directly comparable by adapter id.
+
+## Verified after the move (2026-12-12)
+
+Run from this folder against the linked data, $0:
+
+- `evh validate`: VALIDATION PASSED; the adapter's 11 unit tests pass.
+- A `--scratch` pass of the production baseline (`tr_tg12b_dgx`, 3 FLORES items) through the linked adapter, directly
+  and through `run_arm.sh`: 3/3 `rules_pass=1`, COMET, CometKiwi and MetricX read from the score cache; nothing in
+  `data/` changed.
+- Reproduced byte for byte: the three paired tests (`results/scores/paired/`), term consistency on the FP8
+  whole-episode run, and `score_cache.py` (same cache sha256, so the adapter's pin is unchanged). `comet_score.py` on
+  `tr_deepl_20261210T133206Z` reproduced every score (0.8926); only its timing and a field added later differ.
+- Ran: `by_lang`, `goal_datasets`, `gap_by_length`, `hard_survey`, `shared_windows`, `metricx_inputs`,
+  `metricx_windows`, `metricx_summary`, `smoke` (one call), `throughput` (4 items), `dgx_memlog` (two samples).
+
+Not run, and why: `candidate_smoke.py`, `candidate_window.sh`, `whole_window.sh`, `dgx_fetch_candidates.sh` (need a DGX
+candidate window and its tunnel); `metricx_*.sh` (MetricX-24 large over whole sets; their Python steps above ran);
+`build_*.sh`, `goal_*.sh` (they create frozen datasets and goal settings that exist); `fetch_flores.sh`,
+`fetch_europarl.py` (re-download gated or large data already cached); `cut_to_one.sh` (a one-off of 2026-12-10). Each of
+these passes `bash -n` / `py_compile` only.
 
 ## Not public, and why
 

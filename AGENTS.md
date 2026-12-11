@@ -33,8 +33,8 @@ After a change to engine prompts, checks or the glossary path, also run `make li
 1. **This repo is public.** Never commit keys, `.env`, or podcast/publisher text. The bake-off's datasets and runs live
    only in the private `chipi/translation-bakeoff`; `bakeoff/data` is a gitignored link to it. Run
    `gitleaks git --staged` before committing.
-2. **`bakeoff/` is a record.** Its `adapter.py` must stay byte-identical to the one the recorded runs used (its
-   fingerprint is in every run). Ruff skips `bakeoff/`. A change to the bake-off's method is a new system or dataset
+2. **`bakeoff/` is a record.** Do not edit `adapter.py` or `rules.py` in place: evh fingerprints the adapter's code
+   in every run, so an edit is a new scorer (`scripts/score_cache.py` rewrites its cache pin on purpose). Ruff skips `bakeoff/`. A change to the bake-off's method is a new system or dataset
    id in the data repo, per its eval-harness rules.
 3. **The engine does not take instructions; the editor does.** Anything that needs judgement (repairs, term fixes)
    goes to `translate-editor`, never into the engine's prompt beyond the terminology line

@@ -72,7 +72,9 @@ Next, in order:
 
 1. Consistency checked after translation: the same source name rendered differently in one document is found and
    repaired toward the majority form, instead of the editor imposing forms up front.
-2. Evaluation as the eval harness's goal 3: whole documents in and out, the service as an arm.
+2. Evaluation as the eval harness's goal 3: whole documents in and out, the service as an arm. Production traffic
+   is already in Langfuse (every engine and editor call, input and output); grouping each document's calls under
+   its job id (a Langfuse trace or session per job) comes first, so a production document can be pulled back whole.
 3. Transcripts as a format.
 4. The podcast pipeline moves to the service on a no-fallback alias (the podcast session's change).
 

@@ -50,7 +50,10 @@ They cost nothing on the DGX; they reach the cloud fallback only if the DGX engi
 ## Observe
 
 - Every engine and editor call goes through LiteLLM under the `translation-service` key, so it counts against that
-  key's budget and lands wherever the gateway logs (Langfuse); tracing of the service's calls has not been checked yet.
+  key's budget and is recorded in the homelab's Langfuse as a generation: input, output, tokens, latency, the
+  model group (`translate`, `translate-editor`, `translate-cloud`) and the endpoint that answered, with
+  `user_api_key_alias = translation-service` (checked 2026-12-12: 109 engine and 4 editor generations, every output
+  stored). Each call is its own trace: one document's calls are not yet grouped by job (PRD roadmap).
 - The answer's report names the engine endpoint that answered and counts fallbacks.
 - The Grafana alert `dgx-translate-down` fires when the DGX engine stops answering.
 
