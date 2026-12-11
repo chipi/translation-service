@@ -1,6 +1,8 @@
-# usage: ../translation-bakeoff/.venv/bin/python scripts/template_check.py ../translation-bakeoff/data/materialized/<dataset> [...]
+# usage: ../translation-bakeoff/.venv/bin/python scripts/template_check.py \
+#   ../translation-bakeoff/data/materialized/<dataset> [...]
 """Render translategemma_plain_chat.jinja locally (as vLLM/transformers do) and compare its token ids, tokenized
 without added special tokens as vLLM does for chat, with the pipeline's raw prompt. Tokenize calls only."""
+
 import json
 import sys
 import urllib.request
@@ -8,7 +10,9 @@ from pathlib import Path
 
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "translation-bakeoff"))  # the units and prompt live there (private)
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / "translation-bakeoff")
+)  # the units and prompt live there (private)
 import adapter  # noqa: E402
 
 BASE = "https://litellm.tail6d0ed4.ts.net/v1/translate/tokenize"
@@ -25,8 +29,12 @@ tpl = env.from_string((Path(__file__).resolve().parents[1] / "vllm" / "translate
 
 
 def tok(body):
-    req = urllib.request.Request(BASE, data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "Authorization": "Bearer EMPTY"})
+    req = urllib.request.Request(
+        BASE,
+        data=json.dumps(body).encode(),
+        method="POST",
+        headers={"Content-Type": "application/json", "Authorization": "Bearer EMPTY"},
+    )
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)["tokens"]
 

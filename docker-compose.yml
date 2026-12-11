@@ -1,0 +1,24 @@
+# The service on the homelab mini, next to LiteLLM. No host port: the homelab's Caddy node
+# translate.tail6d0ed4.ts.net (agentic-ai-homelab infra/reverse-proxy) reaches it over translation_ui, and it reaches
+# the gateway over litellm_default. .env (gitignored, mode 600) holds GATEWAY_KEY.
+services:
+  translation-service:
+    build: .
+    image: translation-service:local
+    container_name: translation-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      GATEWAY_BASE: http://litellm:4000/v1
+      TRANSLATE_MODEL: translate
+      CONCURRENCY: "4"
+      MCP_ALLOWED_HOSTS: translate.tail6d0ed4.ts.net,translate.tail6d0ed4.ts.net:*,localhost:*,127.0.0.1:*
+    networks:
+      - litellm_default
+      - translation_ui
+
+networks:
+  litellm_default:
+    external: true
+  translation_ui:
+    name: translation_ui
