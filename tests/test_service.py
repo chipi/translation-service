@@ -178,7 +178,7 @@ def test_mcp_face(client):
     }
     r = client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert r.status_code == 200, r.text
-    assert {t["name"] for t in r.json()["result"]["tools"]} == {"translate", "languages"}
+    assert {t["name"] for t in r.json()["result"]["tools"]} == {"translate", "detect_language", "languages"}
     r = client.post(
         "/mcp",
         headers=headers,
@@ -192,3 +192,19 @@ def test_mcp_face(client):
     result = r.json()["result"]
     payload = result.get("structuredContent") or json.loads(result["content"][0]["text"])
     assert payload["translation"] == "[fr] Hello there."
+
+
+def test_detects_the_source_language():
+    from translation_service.detect import detect
+
+    assert detect("Die Nächte in der Wüste sind kalt, und der Weg ist weit. Nimm warme Kleidung mit.")[0] == "de"
+    assert detect("Le notti nel deserto sono fredde e la strada è lunga. Porta vestiti caldi.")[0] == "it"
+    assert detect("砂漠の夜は寒く、道は長い。暖かい服を持っていこう。")[0] == "ja"
+    assert detect("Ноћи у пустињи су хладне, а пут је дуг. Понеси топлу одећу.")[0] == "sr"
+    assert detect("```\nprint(1)\n```\n") == (None, 0.0)
+
+
+def test_translate_without_source_detects_it():
+    out, report = run(Translator(FakeEngine()), "Die Nächte in der Wüste sind kalt. Nimm warme Kleidung mit.\n", "en")
+    assert out.startswith("[en] Die Nächte")
+    assert report.source == "de" and report.source_detected

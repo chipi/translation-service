@@ -22,7 +22,8 @@ TranslateGemma 12B at FP8 on the DGX, behind the homelab's LiteLLM gateway (alia
 claude mcp add --transport http translation https://translate.tail6d0ed4.ts.net/mcp
 ```
 
-Languages are ISO 639-1 codes (`GET /v1/languages`); `source` is required.
+Languages are ISO 639-1 codes (`GET /v1/languages`). Leave `source` out and it is detected (lingua, over the
+document's prose); `detect_language` / `POST /v1/detect` answers that alone.
 
 ## How it works
 
@@ -43,7 +44,7 @@ Measured 2026-12-11 on `tests/data/sample.md` (220 words, en to de, ja and sr): 
 1,000 words.
 
 Not yet (RFC-0018 order): the glossary and the editor model that repairs failed units, term consistency checks, jobs
-for long documents, transcripts, detecting the source language, and the evaluation as the eval harness's goal 3.
+for long documents, transcripts, and the evaluation as the eval harness's goal 3.
 
 ## Develop
 

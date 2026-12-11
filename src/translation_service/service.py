@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from . import checks
+from .detect import detect
 from .engine import Engine, numbered, parse_numbered
 from .languages import DENSE, name
 from .segment import parse
@@ -29,9 +30,15 @@ class Report:
     engines: Counter = field(default_factory=Counter)
     fallbacks: int = 0
     seconds: float = 0.0
+    source: str = ""
+    source_detected: bool = False
+    source_confidence: float = 1.0
 
     def as_dict(self) -> dict:
         return {
+            "source": self.source,
+            "source_detected": self.source_detected,
+            "source_confidence": round(self.source_confidence, 2),
             "units": self.units,
             "sentences": self.sentences,
             "calls": self.calls,
@@ -108,10 +115,19 @@ class Translator:
                 result[i] = best[i] or unit.sentences[i]
         return [r for r in result if r is not None]
 
-    async def translate(self, document: str, target: str, source: str, fmt: str = "markdown") -> tuple[str, Report]:
-        name(source), name(target)
+    async def translate(
+        self, document: str, target: str, source: str | None = None, fmt: str = "markdown"
+    ) -> tuple[str, Report]:
+        name(target)
         started = time.monotonic()
         report = Report()
+        if not source:
+            source, report.source_confidence = await asyncio.to_thread(detect, document, fmt)
+            if source is None:
+                raise ValueError("could not tell the source language; pass source")
+            report.source_detected = True
+        name(source)
+        report.source = source
         doc = parse(document, fmt)
         blocks = doc.blocks()
         units = make_units(blocks)
