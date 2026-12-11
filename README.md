@@ -14,9 +14,9 @@ TranslateGemma 12B at FP8 on the DGX, behind the homelab's LiteLLM gateway (alia
 
 | Caller | Endpoint |
 |---|---|
-| Claude Code and other MCP harnesses | `https://translate.tail6d0ed4.ts.net/mcp` (streamable HTTP; tools `translate`, `languages`) |
+| Claude Code and other MCP harnesses | `https://translate.tail6d0ed4.ts.net/mcp` (streamable HTTP; tools `translate`, `translation_result`, `detect_language`, `languages`) |
 | Open WebUI (OpenAPI tool server) | `https://translate.tail6d0ed4.ts.net` (`/openapi.json`) |
-| HTTP | `POST /v1/translate` `{"text", "source", "target", "format": "markdown" \| "text"}` |
+| HTTP | `POST /v1/translate?wait=240` `{"text", "target", "source"?, "format": "markdown" \| "text"}`; `GET /v1/jobs/{job_id}?wait=240` |
 
 ```sh
 claude mcp add --transport http translation https://translate.tail6d0ed4.ts.net/mcp
@@ -43,8 +43,13 @@ document's prose); `detect_language` / `POST /v1/detect` answers that alone.
 Measured 2026-12-11 on `tests/data/sample.md` (220 words, en to de, ja and sr): 3 calls, no retries, about 60 s per
 1,000 words.
 
-Not yet (RFC-0018 order): the glossary and the editor model that repairs failed units, term consistency checks, jobs
-for long documents, transcripts, and the evaluation as the eval harness's goal 3.
+**Long documents**: a call waits up to 240 s (`TOOL_WAIT_SECONDS`, under the harnesses' tool timeouts). A document not
+done by then answers `status: running` with a `job_id` and its progress (units done of units); `translation_result`
+(or `GET /v1/jobs/{job_id}`) waits again. Jobs are kept in memory for an hour; a restart of the service loses the
+running ones.
+
+Not yet (RFC-0018 order): the glossary and the editor model that repairs failed units, term consistency checks,
+transcripts, and the evaluation as the eval harness's goal 3.
 
 ## Develop
 

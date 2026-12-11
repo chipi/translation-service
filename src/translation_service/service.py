@@ -26,6 +26,7 @@ class Report:
     sentences: int = 0
     calls: int = 0
     retries: int = 0
+    units_done: int = 0
     failed: list[dict] = field(default_factory=list)
     engines: Counter = field(default_factory=Counter)
     fallbacks: int = 0
@@ -43,6 +44,7 @@ class Report:
             "sentences": self.sentences,
             "calls": self.calls,
             "retries": self.retries,
+            "units_done": self.units_done,
             "failed": self.failed,
             "engines": dict(self.engines),
             "fallbacks": self.fallbacks,
@@ -116,11 +118,16 @@ class Translator:
         return [r for r in result if r is not None]
 
     async def translate(
-        self, document: str, target: str, source: str | None = None, fmt: str = "markdown"
+        self,
+        document: str,
+        target: str,
+        source: str | None = None,
+        fmt: str = "markdown",
+        report: "Report | None" = None,
     ) -> tuple[str, Report]:
         name(target)
         started = time.monotonic()
-        report = Report()
+        report = report or Report()
         if not source:
             source, report.source_confidence = await asyncio.to_thread(detect, document, fmt)
             if source is None:
@@ -137,7 +144,9 @@ class Translator:
 
             async def run(unit: Unit) -> list[str]:
                 async with gate:
-                    return await self._unit(unit, source, target, report)
+                    out = await self._unit(unit, source, target, report)
+                report.units_done += 1
+                return out
 
             outputs = await asyncio.gather(*(run(u) for u in units))
             joiner = "" if target in DENSE else " "

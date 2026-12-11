@@ -18,7 +18,8 @@ from pydantic import BaseModel, Field
 
 from .detect import detect
 from .engine import Engine
-from .languages import LANGUAGES
+from .jobs import Jobs
+from .languages import LANGUAGES, name
 from .service import Translator
 
 Format = Literal["markdown", "text"]
@@ -34,20 +35,41 @@ def _translator() -> Translator:
 
 
 translator = _translator()
+jobs = Jobs(translator)
+# How long one call waits for a translation before it answers with the job's progress: under the harnesses' tool
+# timeouts (LibreChat's is 600 s here), so a long document takes a follow-up translation_result call or two.
+WAIT_SECONDS = float(os.environ.get("TOOL_WAIT_SECONDS", "240"))
 mcp = MCPServer(
     "translation",
     instructions="Translate whole documents (Markdown or plain text) between languages. Pass the whole text in one "
-    "call: the service splits, translates and reassembles it, keeping Markdown, links and code intact.",
+    "call: the service splits, translates and reassembles it, keeping Markdown, links and code intact. A long "
+    "document may come back as status 'running' with a job_id: call translation_result with it until it is done.",
 )
+
+
+async def _start(text: str, target: str, source: str | None, fmt: str, wait: float) -> dict:
+    # Validate before starting, so a bad language code is an error now, not a failed job later.
+    name(target)
+    if source:
+        name(source)
+    job = jobs.start(text, target, source, fmt)
+    return await jobs.wait(job.id, wait)
 
 
 @mcp.tool()
 async def translate(text: str, target: str, source: str | None = None, format: Format = "markdown") -> dict:
     """Translate a whole document. `target` and `source` are ISO 639-1 codes (`languages` lists them); leave `source`
-    out to have it detected. Returns the translation and a report: the source language (and whether it was detected),
-    units sent, retries, sentences that failed a check (kept, never dropped), and which engine answered."""
-    out, report = await translator.translate(text, target, source, format)
-    return {"translation": out, "report": report.as_dict()}
+    out to have it detected. Returns status 'done' with the translation and a report (the source language and whether
+    it was detected, units, retries, sentences that failed a check, kept and never dropped, and which engine answered),
+    or, for a long document still in progress, status 'running' with a job_id for translation_result."""
+    return await _start(text, target, source, format, WAIT_SECONDS)
+
+
+@mcp.tool()
+async def translation_result(job_id: str) -> dict:
+    """Wait for a translation that `translate` answered as 'running': the same answer, 'done' with the translation or
+    'running' with its progress."""
+    return await jobs.wait(job_id, WAIT_SECONDS)
 
 
 @mcp.tool()
@@ -99,19 +121,40 @@ class DetectRequest(BaseModel):
 
 
 class TranslateResponse(BaseModel):
-    translation: str
-    report: dict
+    job_id: str
+    status: Literal["done", "running"]
+    translation: str | None = None
+    report: dict | None = None
+    units_done: int | None = None
+    units: int | None = None
+    seconds: float | None = None
+    next: str | None = None
 
 
 @app.post(
     "/v1/translate", response_model=TranslateResponse, operation_id="translate", summary="Translate a whole document"
 )
-async def http_translate(req: TranslateRequest) -> TranslateResponse:
+async def http_translate(req: TranslateRequest, wait: float = WAIT_SECONDS) -> dict:
+    """Waits up to `wait` seconds; a long document answers 'running' with a job_id for GET /v1/jobs/{job_id}."""
     try:
-        out, report = await translator.translate(req.text, req.target, req.source, req.format)
+        return await _start(req.text, req.target, req.source, req.format, wait)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
-    return TranslateResponse(translation=out, report=report.as_dict())
+
+
+@app.get(
+    "/v1/jobs/{job_id}",
+    response_model=TranslateResponse,
+    operation_id="translation_result",
+    summary="Wait for a running translation",
+)
+async def http_job(job_id: str, wait: float = WAIT_SECONDS) -> dict:
+    try:
+        return await jobs.wait(job_id, wait)
+    except KeyError as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
 
 @app.post("/v1/detect", operation_id="detect_language", summary="Detect a document's language")

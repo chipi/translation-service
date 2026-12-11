@@ -178,7 +178,12 @@ def test_mcp_face(client):
     }
     r = client.post("/mcp", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     assert r.status_code == 200, r.text
-    assert {t["name"] for t in r.json()["result"]["tools"]} == {"translate", "detect_language", "languages"}
+    assert {t["name"] for t in r.json()["result"]["tools"]} == {
+        "translate",
+        "translation_result",
+        "detect_language",
+        "languages",
+    }
     r = client.post(
         "/mcp",
         headers=headers,
@@ -208,3 +213,23 @@ def test_translate_without_source_detects_it():
     out, report = run(Translator(FakeEngine()), "Die Nächte in der Wüste sind kalt. Nimm warme Kleidung mit.\n", "en")
     assert out.startswith("[en] Die Nächte")
     assert report.source == "de" and report.source_detected
+
+
+class SlowEngine(FakeEngine):
+    async def translate(self, text: str, source: str, target: str) -> Answer:
+        await asyncio.sleep(0.3)
+        return await super().translate(text, source, target)
+
+
+def test_long_translation_answers_running_then_done(client):
+    app_module.translator.engine = SlowEngine()
+    try:
+        r = client.post("/v1/translate?wait=0.05", json={"text": "Hello there.", "target": "de", "source": "en"})
+        assert r.status_code == 200 and r.json()["status"] == "running", r.text
+        job = r.json()["job_id"]
+        r = client.get(f"/v1/jobs/{job}?wait=5")
+        assert r.json()["status"] == "done" and r.json()["translation"] == "[de] Hello there."
+        assert client.get("/v1/jobs/nope?wait=0").status_code == 404
+        assert client.post("/v1/translate", json={"text": "Hi.", "target": "xx"}).status_code == 422
+    finally:
+        app_module.translator.engine = FakeEngine()
