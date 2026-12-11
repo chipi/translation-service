@@ -21,7 +21,7 @@ def raise_exception(m):
 
 env = ImmutableSandboxedEnvironment(trim_blocks=True, lstrip_blocks=True)
 env.globals["raise_exception"] = raise_exception
-tpl = env.from_string(Path(__file__).resolve().parents[1] / "vllm" / "translategemma_plain_chat.jinja".read_text())
+tpl = env.from_string((Path(__file__).resolve().parents[1] / "vllm" / "translategemma_plain_chat.jinja").read_text())
 
 
 def tok(body):
