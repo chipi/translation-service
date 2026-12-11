@@ -1,0 +1,16 @@
+{#- TranslateGemma for plain chat messages (RFC-0018 §7 way 1): a user message's string content is the model's own
+    instruction text (the service renders it), wrapped in Gemma's turn markers, so a chat request tokenizes exactly as
+    the pipeline's raw completions prompt. A system message is prepended to the user turn, as Gemma's own template does. -#}
+{{- bos_token -}}
+{%- set ns = namespace(system='') -%}
+{%- for m in messages -%}
+  {%- if m['content'] is string -%}{%- set text = m['content'] -%}
+  {%- else -%}{%- set text = m['content'] | selectattr('type', 'equalto', 'text') | map(attribute='text') | join('\n') -%}
+  {%- endif -%}
+  {%- if m['role'] == 'system' -%}{%- set ns.system = text + '\n\n' -%}
+  {%- elif m['role'] == 'user' -%}{{- '<start_of_turn>user\n' + ns.system + text + '<end_of_turn>\n' -}}{%- set ns.system = '' -%}
+  {%- elif m['role'] == 'assistant' -%}{{- '<start_of_turn>model\n' + text + '<end_of_turn>\n' -}}
+  {%- else -%}{{- raise_exception('Only system, user and assistant roles are supported') -}}
+  {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}{{- '<start_of_turn>model\n' -}}{%- endif -%}
