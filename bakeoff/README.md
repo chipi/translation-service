@@ -26,8 +26,15 @@ This folder is code, prompts, configs, docs and score summaries. The frozen data
 The data lives in the private repo `chipi/translation-bakeoff`, an [eval-harness](https://github.com/chipi/eval-harness)
 (`evh`) project: `config.yaml`, `data/` (systems, datasets, sources, labels, runs, goals), its `.venv` and `.env`. Scripts
 here read it from a sibling checkout: `BAKEOFF_DATA`, default `../translation-bakeoff` relative to this repo's root. Check
-it out next to this repo, or point `BAKEOFF_DATA` at it. Scripts write score summaries into `results/` here and
-derived files (`.build/`, `.cache/`, `data/score_cache.jsonl`) into the data checkout.
+it out next to this repo (`git clone --recurse-submodules`), or point `BAKEOFF_DATA` at it. Scripts write score
+summaries into `results/` here and derived files into the data checkout.
+
+Everything a repeat needs is in that repo (since 2026-12-12), so nothing is downloaded again: the episode files
+ingestion handed over (`.inbox/`), FLORES+ and Europarl-ST (`.cache/flores`, `.cache/europarl`), the MetricX
+inputs and predictions (`.build/metricx`), the catalog screenshots (`.build/shots`), and MetricX-24's code as a
+submodule (`.cache/metricx`, google-research/metricx `fc4978e`). Not in git: the venvs (`uv venv -p 3.12` with
+`requirements.txt`; `.venv-metricx` with `requirements-metricx.txt`) and the scorers' model weights in
+`~/.cache/huggingface` (COMET, CometKiwi, MetricX-24, about 9 GB; fetched on first use).
 
 ## Validate and test
 
