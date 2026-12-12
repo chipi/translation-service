@@ -36,7 +36,7 @@ scripts, candidate compose files, tests, score summaries). It is an
 translations of it. With access to that repo:
 
 ```sh
-git clone git@github.com:chipi/translation-bakeoff.git ../translation-bakeoff
+git clone --recurse-submodules git@github.com:chipi/translation-bakeoff.git ../translation-bakeoff
 make bakeoff-link        # links the data into bakeoff/, and the adapter into the data checkout
 make bakeoff-validate    # evh validate over the data
 make bakeoff-test        # the adapter's unit tests
